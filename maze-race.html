@@ -19,12 +19,48 @@
     --goal:#fb7185;
     --wall:#334155;
     --sand:#7c5c2a;
+    --body-bg:radial-gradient(1200px 800px at 70% -10%, #1a2540 0%, var(--bg) 55%);
+    --input:#1e2a44;
+    --input-hover:#26365a;
+    --line2:#2e3d5e;
+    --line3:#3d5180;
+    --stage-bg:linear-gradient(180deg,#0d1424,#0a0f1c);
+    --winner-bg:rgba(15,23,42,.9);
+    --maze-bg:#0d1424;
+    --maze-floor:#0f172a;
+    --maze-wall:#334155;
+    --maze-wall-hi:rgba(255,255,255,.06);
+    --maze-sand:#7c5c2a;
+    --maze-sand-hi:rgba(255,220,120,.18);
+    --marker-ring:rgba(255,255,255,.85);
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f6fb;
+    --panel:#ffffff;
+    --panel2:#f1f4fa;
+    --line:#d5dcea;
+    --txt:#1a2238;
+    --muted:#5b6a85;
+    --body-bg:radial-gradient(1200px 800px at 70% -10%, #dfe7f7 0%, var(--bg) 55%);
+    --input:#eef2f9;
+    --input-hover:#e2e8f4;
+    --line2:#c9d3e6;
+    --line3:#a9b8d6;
+    --stage-bg:linear-gradient(180deg,#e9eef8,#dfe6f3);
+    --winner-bg:rgba(255,255,255,.95);
+    --maze-bg:#e9eef8;
+    --maze-floor:#ffffff;
+    --maze-wall:#64748b;
+    --maze-wall-hi:rgba(255,255,255,.25);
+    --maze-sand:#e8c47a;
+    --maze-sand-hi:rgba(120,80,20,.2);
+    --marker-ring:rgba(20,30,50,.85);
   }
   *{box-sizing:border-box}
   html,body{height:100%}
   body{
     margin:0;
-    background:radial-gradient(1200px 800px at 70% -10%, #1a2540 0%, var(--bg) 55%);
+    background:var(--body-bg);
     color:var(--txt);
     font-family:"Segoe UI", Tahoma, Arial, sans-serif;
     display:flex;
@@ -75,9 +111,9 @@
   }
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
   button{
-    background:#1e2a44;
+    background:var(--input);
     color:var(--txt);
-    border:1px solid #2e3d5e;
+    border:1px solid var(--line2);
     border-radius:10px;
     padding:8px 12px;
     font-size:13px;
@@ -85,7 +121,7 @@
     transition:.15s;
     font-family:inherit;
   }
-  button:hover{background:#26365a;border-color:#3d5180;transform:translateY(-1px)}
+  button:hover{background:var(--input-hover);border-color:var(--line3);transform:translateY(-1px)}
   button:active{transform:translateY(0)}
   button.primary{
     background:linear-gradient(135deg,#0ea5e9,#6366f1);
@@ -106,7 +142,7 @@
   .name{font-weight:700;font-size:14px}
   .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12px;color:var(--muted)}
   .stats b{color:var(--txt);font-weight:600}
-  .bar{height:6px;border-radius:4px;background:#1b2740;margin-top:8px;overflow:hidden}
+  .bar{height:6px;border-radius:4px;background:var(--input);margin-top:8px;overflow:hidden}
   .bar > i{display:block;height:100%;width:0;transition:width .1s linear}
   .legend{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
   .legend span{display:flex;align-items:center;gap:8px}
@@ -117,7 +153,7 @@
     align-items:center;
     justify-content:center;
     min-height:0;
-    background:linear-gradient(180deg,#0d1424,#0a0f1c);
+    background:var(--stage-bg);
     border:1px solid var(--line);
     border-radius:18px;
     padding:10px;
@@ -140,22 +176,33 @@
   .hint{font-size:12px;color:var(--muted);line-height:1.6}
   .badge{
     display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;
-    background:#1b2740;border:1px solid #2e3d5e;color:var(--muted);
+    background:var(--input);border:1px solid var(--line2);color:var(--muted);
   }
   .winner{
     position:absolute;top:14px;left:50%;transform:translateX(-50%);
-    background:rgba(15,23,42,.9);
+    background:var(--winner-bg);
     border:1px solid #38bdf8;
     padding:8px 16px;border-radius:999px;font-weight:700;
     box-shadow:0 0 30px rgba(56,189,248,.35);
     display:none;z-index:5;
   }
+  .spacer{flex:1}
 </style>
+<script>
+  // החלת הנושא השמור לפני הרינדור כדי למנוע הבהוב
+  (function(){
+    var t = 'dark';
+    try { t = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 </head>
 <body>
 <header>
   <h1>מבוך החיפוש</h1>
   <span class="sub">שלושה אלגוריתמים מחפשים את היציאה — במקביל, על אותו מבוך</span>
+  <span class="spacer"></span>
+  <button id="btnTheme" title="מעבר בין מצב בהיר לכהה">☀️ מצב בהיר</button>
 </header>
 
 <main>
@@ -518,7 +565,7 @@
     }
     ctx.clearRect(0,0,W,H);
     // רקע
-    ctx.fillStyle = '#0d1424';
+    ctx.fillStyle = css('--maze-bg');
     ctx.fillRect(0,0,W,H);
 
     // תאים
@@ -527,17 +574,17 @@
         const t = grid[idx(x,y)];
         const px = x*cellSize, py = y*cellSize;
         if (t === CELL.WALL){
-          ctx.fillStyle = '#334155';
+          ctx.fillStyle = css('--maze-wall');
           ctx.fillRect(px,py,cellSize,cellSize);
-          ctx.fillStyle = 'rgba(255,255,255,.06)';
+          ctx.fillStyle = css('--maze-wall-hi');
           ctx.fillRect(px,py,cellSize,2);
         } else if (t === CELL.SAND){
-          ctx.fillStyle = '#7c5c2a';
+          ctx.fillStyle = css('--maze-sand');
           ctx.fillRect(px,py,cellSize,cellSize);
-          ctx.fillStyle = 'rgba(255,220,120,.18)';
+          ctx.fillStyle = css('--maze-sand-hi');
           ctx.fillRect(px+3,py+3,cellSize-6,cellSize-6);
         } else {
-          ctx.fillStyle = '#0f172a';
+          ctx.fillStyle = css('--maze-floor');
           ctx.fillRect(px,py,cellSize,cellSize);
         }
       }
@@ -605,13 +652,15 @@
     drawMarker(goal.x, goal.y, '#fb7185');
   }
 
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
   function drawMarker(x,y,color){
     const px = x*cellSize, py = y*cellSize;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(px+cellSize/2, py+cellSize/2, Math.max(3, cellSize*0.34), 0, Math.PI*2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.strokeStyle = css('--marker-ring');
     ctx.lineWidth = 2;
     ctx.stroke();
   }
@@ -736,6 +785,23 @@
   resetRunners();
   draw();
 })();
+</script>
+<script>
+  (function(){
+    var btn = document.getElementById('btnTheme');
+    function sync(){
+      var light = document.documentElement.getAttribute('data-theme') === 'light';
+      btn.textContent = light ? '🌙 מצב כהה' : '☀️ מצב בהיר';
+    }
+    btn.addEventListener('click', function(){
+      var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      sync();
+      if (typeof draw === 'function') draw();
+    });
+    sync();
+  })();
 </script>
 </body>
 </html>
