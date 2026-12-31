@@ -7,8 +7,11 @@
 
 ## איך מפרסמים ב-GitHub Pages
 
-1. דוחפים את התיקייה `docs` לענף `main` (או `master`).
-2. ב-GitHub: Settings → Pages → Source: **Deploy from a branch** → Branch: `main` / folder: `/docs` → Save.
-3. אחרי דקה האתר זמין בכתובת: `https://<שם-המשתמש>.github.io/<שם-המאגר>/`
+הפרסום אוטומטי: בכל דחיפה לענף `master` רץ ה-workflow
+`.github/workflows/deploy-pages.yml` ומעלה את האתר.
+
+הגדרה חד-פעמית:
+1. ב-GitHub: Settings → Pages → Source: **GitHub Actions** → Save.
+2. אחרי דקה האתר זמין בכתובת: `https://<שם-המשתמש>.github.io/<שם-המאגר>/`
 
 הדף הראשי הוא `index.html` (מחולל הכרטיסים), והמבוך זמין בכתובת `.../maze-race.html`.
