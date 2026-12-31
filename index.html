@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מחולל כרטיסי ברכה</title>
+<style>
+  :root{
+    --bg:#0f1420;
+    --panel:#161d2e;
+    --panel2:#1c2539;
+    --line:#2a3550;
+    --txt:#eef3ff;
+    --muted:#93a3c2;
+    --accent:#7c5cff;
+    --accent2:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(1000px 700px at 80% -10%, #1e2a4a 0%, var(--bg) 60%);
+    color:var(--txt);
+    font-family:"Segoe UI", Tahoma, Arial, sans-serif;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+    overflow:hidden;
+  }
+  header{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:10px 16px;
+    border-bottom:1px solid var(--line);
+    background:rgba(15,20,32,.7);
+    backdrop-filter:blur(6px);
+  }
+  h1{
+    font-size:19px;margin:0;letter-spacing:.4px;
+    background:linear-gradient(90deg,#a78bfa,#22d3ee,#f472b6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .spacer{flex:1}
+  .toolbar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:8px 16px;
+    border-bottom:1px solid var(--line);
+    background:rgba(22,29,46,.75);
+  }
+  .group{
+    display:flex;align-items:center;gap:6px;
+    padding:4px 8px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:rgba(255,255,255,.02);
+  }
+  .group .lbl{font-size:11px;color:var(--muted);margin-left:2px}
+  button{
+    background:#1e2a44;color:var(--txt);
+    border:1px solid #2e3d5e;border-radius:9px;
+    padding:7px 11px;font-size:13px;cursor:pointer;
+    font-family:inherit;transition:.15s;white-space:nowrap;
+  }
+  button:hover{background:#26365a;border-color:#3d5180;transform:translateY(-1px)}
+  button:active{transform:translateY(0)}
+  button.primary{
+    background:linear-gradient(135deg,#7c5cff,#22d3ee);
+    border-color:transparent;font-weight:700;
+  }
+  button.primary:hover{filter:brightness(1.1)}
+  button.on{outline:2px solid var(--accent2);outline-offset:1px}
+  button.danger{background:#3a1f2a;border-color:#5b2a3a}
+  button.danger:hover{background:#4a2634}
+  input[type=color]{
+    width:34px;height:30px;border:1px solid var(--line);border-radius:8px;
+    background:transparent;padding:2px;cursor:pointer;
+  }
+  input[type=range]{accent-color:var(--accent2);width:100px}
+  select,input[type=number]{
+    background:#1e2a44;color:var(--txt);border:1px solid #2e3d5e;
+    border-radius:8px;padding:5px 8px;font-family:inherit;font-size:13px;
+  }
+  main{
+    flex:1;display:grid;
+    grid-template-columns:1fr 280px;
+    gap:12px;
+    padding:12px 16px 16px;
+    min-height:0;
+  }
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  }
+  .stage{
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#0c1220,#0a0f1a);
+    border:1px solid var(--line);
+    border-radius:16px;
+    overflow:auto;
+    padding:14px;
+    min-height:0;
+  }
+  .card{
+    position:relative;
+    width:760px;height:520px;
+    border-radius:18px;
+    box-shadow:0 20px 60px rgba(0,0,0,.5);
+    overflow:hidden;
+    flex:none;
+    transform-origin:center center;
+    user-select:none;
+  }
+  .card > canvas{
+    position:absolute;inset:0;width:100%;height:100%;
+    display:block;
+  }
+  #drawCanvas{z-index:1}
+  .layer{
+    position:absolute;inset:0;
+    z-index:2;
+  }
+  .el{
+    position:absolute;
+    cursor:move;
+    transform-origin:center center;
+    touch-action:none;
+  }
+  .el.text{
+    display:flex;align-items:center;justify-content:center;
+    text-align:center;
+    padding:4px 8px;
+    white-space:pre-wrap;
+    overflow:hidden;
+  }
+  .el.shape svg{width:100%;height:100%;display:block;overflow:visible}
+  .el.image img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none;border-radius:6px}
+  .el.selected{outline:2px dashed var(--accent2);outline-offset:2px}
+  .handle{
+    position:absolute;width:14px;height:14px;border-radius:50%;
+    background:var(--accent2);border:2px solid #0b1020;
+    cursor:pointer;z-index:10;
+  }
+  .handle.resize{left:-8px;bottom:-8px;cursor:nwse-resize}
+  .handle.rotate{right:-8px;top:-8px;cursor:grab;background:#f472b6}
+  .handle.rotate::after{
+    content:'';position:absolute;inset:3px;border-radius:50%;background:#0b1020;
+  }
+  .props{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:12px;
+    overflow:auto;
+    min-height:0;
+  }
+  .props h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  .field input[type=text],.field textarea{
+    width:100%;background:#1e2a44;color:var(--txt);
+    border:1px solid #2e3d5e;border-radius:8px;
+    padding:6px 8px;font-family:inherit;font-size:13px;
+  }
+  .field textarea{resize:vertical;min-height:56px}
+  .field .row{display:flex;gap:6px;align-items:center}
+  .empty{color:var(--muted);font-size:13px;line-height:1.7}
+  .hint{font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px}
+  .toast{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:#1e2a44;border:1px solid var(--accent2);
+    padding:8px 16px;border-radius:999px;font-size:13px;
+    box-shadow:0 0 24px rgba(34,211,238,.3);
+    opacity:0;pointer-events:none;transition:.25s;z-index:100;
+  }
+  .toast.show{opacity:1}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap}
+  .swatch{
+    width:24px;height:24px;border-radius:7px;border:2px solid transparent;cursor:pointer;
+  }
+  .swatch:hover{border-color:#fff}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎨 מחולל כרטיסי ברכה</h1>
+  <span class="spacer"></span>
+  <button id="btnSave" title="שמירת הפרויקט בדפדפן">💾 שמור</button>
+  <button id="btnLoad" title="טעינת הפרויקט השמור">📂 טען</button>
+  <button id="btnClearAll" class="danger" title="מחיקת כל האלמנטים">🗑 נקה הכל</button>
+  <button id="btnDownload" class="primary" title="הורדת הכרטיס כתמונה">⬇ הורדת הכרטיס</button>
+</header>
+
+<div class="toolbar">
+  <div class="group">
+    <span class="lbl">הוסף:</span>
+    <button id="addText">📝 טקסט</button>
+    <button id="addRect">▭ מלבן</button>
+    <button id="addCircle">● עיגול</button>
+    <button id="addHeart">♥ לב</button>
+    <button id="addStar">★ כוכב</button>
+    <button id="addTriangle">▲ משולש</button>
+    <button id="addFlower">✿ פרח</button>
+    <button id="addBalloon">🎈 בלון</button>
+    <button id="addGift">🎁 מתנה</button>
+    <button id="addImage">🖼 תמונה</button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </div>
+
+  <div class="group">
+    <span class="lbl">ציור:</span>
+    <button id="toolBrush" class="on">🖌 מברשת</button>
+    <button id="toolErase">🧽 מחק</button>
+    <button id="clearDraw">נקה ציור</button>
+    <input type="color" id="drawColor" value="#ff4d6d" title="צבע הציור">
+    <input type="range" id="drawSize" min="2" max="40" value="8" title="עובי המברשת">
+  </div>
+
+  <div class="group">
+    <span class="lbl">רקע:</span>
+    <input type="color" id="bgColor" value="#fff7e6" title="צבע רקע">
+    <select id="bgPreset">
+      <option value="solid">צבע אחיד</option>
+      <option value="grad1">גרדיאנט שקיעה</option>
+      <option value="grad2">גרדיאנט ים</option>
+      <option value="grad3">גרדיאנט יער</option>
+      <option value="grad4">גרדיאנט ורוד</option>
+      <option value="dots">נקודות</option>
+      <option value="stripes">פסים</option>
+    </select>
+  </div>
+
+  <div class="group">
+    <span class="lbl">גודל:</span>
+    <select id="cardSize">
+      <option value="760x520">760×520 (לרוחב)</option>
+      <option value="520x760">520×760 (לאורך)</option>
+      <option value="600x600">600×600 (מרובע)</option>
+    </select>
+  </div>
+</div>
+
+<main>
+  <div class="stage" id="stage">
+    <div class="card" id="card">
+      <canvas id="bgCanvas" width="760" height="520"></canvas>
+      <canvas id="drawCanvas" width="760" height="520"></canvas>
+      <div class="layer" id="layer"></div>
+    </div>
+  </div>
+
+  <aside class="props" id="props">
+    <h2>מאפיינים</h2>
+    <div id="propsBody">
+      <div class="empty">בחר אלמנט על הכרטיס כדי לערוך אותו.<br><br>גרור להזזה · גרור את הנקודה הוורודה לסיבוב · גרור את הנקודה התכלת לשינוי גודל.</div>
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- מצב ----------
+  const card = document.getElementById('card');
+  const layer = document.getElementById('layer');
+  const bgCanvas = document.getElementById('bgCanvas');
+  const drawCanvas = document.getElementById('drawCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const drawCtx = drawCanvas.getContext('2d');
+
+  let cardW = 760, cardH = 520;
+  let elements = [];
+  let selectedId = null;
+  let nextId = 1;
+  let bg = { type:'solid', color:'#fff7e6' };
+  let tool = 'brush';
+  let drawColor = '#ff4d6d';
+  let drawSize = 8;
+  let drawing = false;
+  let lastPt = null;
+
+  const STORAGE_KEY = 'card-maker-project-v1';
+
+  // ---------- עזרים ----------
+  const uid = () => 'el' + (nextId++);
+  const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+  const rad = d => d * Math.PI / 180;
+
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // ---------- רקע ----------
+  function drawBackground(ctx, w, h){
+    ctx.clearRect(0,0,w,h);
+    if (bg.type === 'solid'){
+      ctx.fillStyle = bg.color;
+      ctx.fillRect(0,0,w,h);
+    } else if (bg.type === 'grad1'){
+      const g = ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0,'#ff9a9e'); g.addColorStop(.5,'#fad0c4'); g.addColorStop(1,'#fbc2eb');
+      ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    } else if (bg.type === 'grad2'){
+      const g = ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0,'#a1c4fd'); g.addColorStop(1,'#c2e9fb');
+      ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    } else if (bg.type === 'grad3'){
+      const g = ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0,'#d4fc79'); g.addColorStop(1,'#96e6a1');
+      ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    } else if (bg.type === 'grad4'){
+      const g = ctx.createLinearGradient(0,0,w,h);
+      g.addColorStop(0,'#fbc2eb'); g.addColorStop(1,'#a6c1ee');
+      ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    } else if (bg.type === 'dots'){
+      ctx.fillStyle = '#fff7e6'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = 'rgba(124,92,255,.18)';
+      for (let y = 20; y < h; y += 40){
+        for (let x = 20; x < w; x += 40){
+          ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+        }
+      }
+    } else if (bg.type === 'stripes'){
+      ctx.fillStyle = '#fff7e6'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = 'rgba(244,114,182,.16)';
+      for (let i = -h; i < w; i += 40){
+        ctx.beginPath();
+        ctx.moveTo(i,0); ctx.lineTo(i+20,0); ctx.lineTo(i+20+h,h); ctx.lineTo(i+h,h);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  function renderBackground(){
+    bgCanvas.width = cardW; bgCanvas.height = cardH;
+    drawCanvas.width = cardW; drawCanvas.height = cardH;
+    drawBackground(bgCtx, cardW, cardH);
+    card.style.width = cardW + 'px';
+    card.style.height = cardH + 'px';
+  }
+
+  // ---------- צורות (SVG) ----------
+  function shapeSVG(kind, color){
+    const c = color || '#7c5cff';
+    switch(kind){
+      case 'rect':
+        return `<svg viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="10" fill="${c}"/></svg>`;
+      case 'circle':
+        return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="${c}"/></svg>`;
+      case 'heart':
+        return `<svg viewBox="0 0 100 100"><path d="M50 88 C20 66 6 48 6 32 C6 18 17 8 30 8 C39 8 46 13 50 21 C54 13 61 8 70 8 C83 8 94 18 94 32 C94 48 80 66 50 88 Z" fill="${c}"/></svg>`;
+      case 'star':
+        return `<svg viewBox="0 0 100 100"><polygon points="50,6 61,38 95,38 67,58 78,92 50,71 22,92 33,58 5,38 39,38" fill="${c}"/></svg>`;
+      case 'triangle':
+        return `<svg viewBox="0 0 100 100"><polygon points="50,8 94,92 6,92" fill="${c}"/></svg>`;
+      case 'flower':
+        return `<svg viewBox="0 0 100 100">
+          <g fill="${c}">
+            <ellipse cx="50" cy="22" rx="14" ry="20"/>
+            <ellipse cx="50" cy="78" rx="14" ry="20"/>
+            <ellipse cx="22" cy="50" rx="20" ry="14"/>
+            <ellipse cx="78" cy="50" rx="20" ry="14"/>
+            <ellipse cx="30" cy="30" rx="16" ry="16"/>
+            <ellipse cx="70" cy="30" rx="16" ry="16"/>
+            <ellipse cx="30" cy="70" rx="16" ry="16"/>
+            <ellipse cx="70" cy="70" rx="16" ry="16"/>
+          </g>
+          <circle cx="50" cy="50" r="16" fill="#facc15"/>
+        </svg>`;
+      case 'balloon':
+        return `<svg viewBox="0 0 100 100">
+          <ellipse cx="50" cy="38" rx="28" ry="34" fill="${c}"/>
+          <polygon points="44,72 56,72 50,82" fill="${c}"/>
+          <path d="M50 82 Q44 90 52 96" stroke="#555" stroke-width="2" fill="none"/>
+        </svg>`;
+      case 'gift':
+        return `<svg viewBox="0 0 100 100">
+          <rect x="14" y="40" width="72" height="52" rx="6" fill="${c}"/>
+          <rect x="8" y="28" width="84" height="18" rx="5" fill="${c}" opacity=".8"/>
+          <rect x="44" y="28" width="12" height="64" fill="#facc15"/>
+          <path d="M50 28 C36 8 20 14 30 26 C36 32 44 30 50 28 Z" fill="#facc15"/>
+          <path d="M50 28 C64 8 80 14 70 26 C64 32 56 30 50 28 Z" fill="#facc15"/>
+        </svg>`;
+    }
+    return '';
+  }
+
+  // ---------- יצירת אלמנטים ----------
+  function addText(text){
+    const el = {
+      id: uid(), type:'text', x: cardW/2 - 140, y: cardH/2 - 30,
+      w: 280, h: 60, rotation: 0, opacity: 1,
+      text: text || 'טקסט לדוגמה', color:'#1f2937',
+      fontSize: 28, fontFamily:'Segoe UI, Tahoma, Arial, sans-serif',
+      bold: true, align:'center'
+    };
+    elements.push(el); select(el.id); render();
+    return el;
+  }
+
+  function addShape(kind){
+    const colors = ['#7c5cff','#22d3ee','#f472b6','#facc15','#34d399','#fb7185'];
+    const el = {
+      id: uid(), type:'shape', shape: kind,
+      x: cardW/2 - 60, y: cardH/2 - 60,
+      w: 120, h: 120, rotation: 0, opacity: 1,
+      color: colors[Math.floor(Math.random()*colors.length)]
+    };
+    elements.push(el); select(el.id); render();
+    return el;
+  }
+
+  function addImageFromDataURL(src){
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 260, maxH = 260;
+      let w = img.width, h = img.height;
+      const scale = Math.min(maxW / w, maxH / h, 1);
+      w = Math.round(w * scale); h = Math.round(h * scale);
+      const el = {
+        id: uid(), type:'image', src,
+        x: cardW/2 - w/2, y: cardH/2 - h/2,
+        w, h, rotation: 0, opacity: 1
+      };
+      elements.push(el); select(el.id); render();
+    };
+    img.src = src;
+  }
+
+  // ---------- בחירה ----------
+  function select(id){
+    selectedId = id;
+    render();
+  }
+
+  function getSelected(){
+    return elements.find(e => e.id === selectedId) || null;
+  }
+
+  // ---------- רינדור ----------
+  function render(){
+    layer.innerHTML = '';
+    while (layer.firstChild) layer.removeChild(layer.firstChild);
+    for (const el of elements){
+      const node = document.createElement('div');
+      node.className = 'el ' + el.type + (el.id === selectedId ? ' selected' : '');
+      node.dataset.id = el.id;
+      node.style.left = el.x + 'px';
+      node.style.top = el.y + 'px';
+      node.style.width = el.w + 'px';
+      node.style.height = el.h + 'px';
+      node.style.transform = `rotate(${el.rotation}deg)`;
+      node.style.opacity = el.opacity;
+
+      if (el.type === 'text'){
+        node.style.color = el.color;
+        node.style.fontSize = el.fontSize + 'px';
+        node.style.fontFamily = el.fontFamily;
+        node.style.fontWeight = el.bold ? '700' : '400';
+        node.style.justifyContent = el.align === 'right' ? 'flex-end' : (el.align === 'left' ? 'flex-start' : 'center');
+        node.style.textAlign = el.align;
+        node.textContent = el.text;
+      } else if (el.type === 'shape'){
+        node.innerHTML = shapeSVG(el.shape, el.color);
+      } else if (el.type === 'image'){
+        const img = document.createElement('img');
+        img.src = el.src;
+        img.draggable = false;
+        node.appendChild(img);
+      }
+
+      if (el.id === selectedId){
+        const rot = document.createElement('div');
+        rot.className = 'handle rotate';
+        rot.dataset.handle = 'rotate';
+        node.appendChild(rot);
+        const res = document.createElement('div');
+        res.className = 'handle resize';
+        res.dataset.handle = 'resize';
+        node.appendChild(res);
+      }
+
+      node.addEventListener('pointerdown', onElementPointerDown);
+      layer.appendChild(node);
+    }
+    renderProps();
+  }
+
+  // ---------- גרירה / שינוי גודל / סיבוב ----------
+  let drag = null;
+
+  function onElementPointerDown(e){
+    const node = e.currentTarget;
+    const id = node.dataset.id;
+    const el = elements.find(x => x.id === id);
+    if (!el) return;
+    e.stopPropagation();
+    e.preventDefault();
+    select(id);
+
+    const handle = e.target.dataset.handle;
+    const rect = card.getBoundingClientRect();
+    const scaleX = cardW / rect.width;
+    const scaleY = cardH / rect.height;
+    const px = (e.clientX - rect.left) * scaleX;
+    const py = (e.clientY - rect.top) * scaleY;
+
+    if (handle === 'rotate'){
+      const cx = el.x + el.w/2, cy = el.y + el.h/2;
+      drag = { mode:'rotate', el, cx, cy, startAngle: Math.atan2(py-cy, px-cx), startRot: el.rotation };
+    } else if (handle === 'resize'){
+      drag = { mode:'resize', el, startX: px, startY: py, startW: el.w, startH: el.h };
+    } else {
+      drag = { mode:'move', el, startX: px, startY: py, origX: el.x, origY: el.y };
+    }
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  }
+
+  function onPointerMove(e){
+    if (!drag) return;
+    const rect = card.getBoundingClientRect();
+    const scaleX = cardW / rect.width;
+    const scaleY = cardH / rect.height;
+    const px = (e.clientX - rect.left) * scaleX;
+    const py = (e.clientY - rect.top) * scaleY;
+    const el = drag.el;
+
+    if (drag.mode === 'move'){
+      el.x = drag.origX + (px - drag.startX);
+      el.y = drag.origY + (py - drag.startY);
+    } else if (drag.mode === 'resize'){
+      const dw = px - drag.startX;
+      const dh = py - drag.startY;
+      el.w = Math.max(20, drag.startW + dw);
+      el.h = Math.max(20, drag.startH + dh);
+    } else if (drag.mode === 'rotate'){
+      const ang = Math.atan2(py - drag.cy, px - drag.cx);
+      el.rotation = drag.startRot + (ang - drag.startAngle) * 180 / Math.PI;
+    }
+    render();
+  }
+
+  function onPointerUp(){
+    drag = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+  }
+
+  // ---------- פאנל מאפיינים ----------
+  function renderProps(){
+    const body = document.getElementById('propsBody');
+    const el = getSelected();
+    if (!el){
+      body.innerHTML = '<div class="empty">בחר אלמנט על הכרטיס כדי לערוך אותו.<br><br>גרור להזזה · גרור את הנקודה הוורודה לסיבוב · גרור את הנקודה התכלת לשינוי גודל.</div>';
+      return;
+    }
+    let html = '';
+    if (el.type === 'text'){
+      html += `<div class="field"><label>טקסט</label><textarea id="pText">${escapeHtml(el.text)}</textarea></div>`;
+      html += `<div class="field"><label>גודל גופן</label><div class="row"><input type="range" id="pFontSize" min="10" max="90" value="${el.fontSize}"><span id="pFontSizeVal">${el.fontSize}</span></div></div>`;
+      html += `<div class="field"><label>גופן</label><select id="pFont">
+        <option value="Segoe UI, Tahoma, Arial, sans-serif" ${el.fontFamily.includes('Segoe')?'selected':''}>סטנדרטי</option>
+        <option value="Arial, sans-serif" ${el.fontFamily.includes('Arial')?'selected':''}>Arial</option>
+        <option value="Georgia, serif" ${el.fontFamily.includes('Georgia')?'selected':''}>Georgia</option>
+        <option value="'Courier New', monospace" ${el.fontFamily.includes('Courier')?'selected':''}>Courier</option>
+      </select></div>`;
+      html += `<div class="field"><label>יישור</label><select id="pAlign">
+        <option value="center" ${el.align==='center'?'selected':''}>מרכז</option>
+        <option value="right" ${el.align==='right'?'selected':''}>ימין</option>
+        <option value="left" ${el.align==='left'?'selected':''}>שמאל</option>
+      </select></div>`;
+      html += `<div class="field"><label><input type="checkbox" id="pBold" ${el.bold?'checked':''}> מודגש</label></div>`;
+    }
+    if (el.type === 'text' || el.type === 'shape'){
+      html += `<div class="field"><label>צבע</label><input type="color" id="pColor" value="${el.color}"></div>`;
+    }
+    html += `<div class="field"><label>סיבוב (°)</label><div class="row"><input type="range" id="pRot" min="-180" max="180" value="${Math.round(el.rotation)}"><span id="pRotVal">${Math.round(el.rotation)}</span></div></div>`;
+    html += `<div class="field"><label>שקיפות</label><div class="row"><input type="range" id="pOpacity" min="10" max="100" value="${Math.round(el.opacity*100)}"><span id="pOpacityVal">${Math.round(el.opacity*100)}%</span></div></div>`;
+    html += `<div class="field"><label>גודל</label><div class="row"><input type="number" id="pW" value="${Math.round(el.w)}" style="width:80px"> × <input type="number" id="pH" value="${Math.round(el.h)}" style="width:80px"></div></div>`;
+    html += `<div class="field"><button id="pFront">⬆ קדימה</button> <button id="pBack">⬇ אחורה</button></div>`;
+    html += `<div class="field"><button id="pDelete" class="danger">🗑 מחק אלמנט</button></div>`;
+    body.innerHTML = html;
+
+    // חיבור אירועים
+    const bind = (id, fn) => { const n = document.getElementById(id); if (n) n.addEventListener('input', fn); };
+    if (el.type === 'text'){
+      bind('pText', e => { el.text = e.target.value; render(); });
+      bind('pFontSize', e => { el.fontSize = Number(e.target.value); render(); });
+      bind('pFont', e => { el.fontFamily = e.target.value; render(); });
+      bind('pAlign', e => { el.align = e.target.value; render(); });
+      bind('pBold', e => { el.bold = e.target.checked; render(); });
+    }
+    if (el.type === 'text' || el.type === 'shape'){
+      bind('pColor', e => { el.color = e.target.value; render(); });
+    }
+    bind('pRot', e => { el.rotation = Number(e.target.value); render(); });
+    bind('pOpacity', e => { el.opacity = Number(e.target.value)/100; render(); });
+    bind('pW', e => { el.w = Math.max(20, Number(e.target.value)); render(); });
+    bind('pH', e => { el.h = Math.max(20, Number(e.target.value)); render(); });
+
+    const front = document.getElementById('pFront');
+    const back = document.getElementById('pBack');
+    const del = document.getElementById('pDelete');
+    if (front) front.addEventListener('click', () => { moveLayer(el, 1); });
+    if (back) back.addEventListener('click', () => { moveLayer(el, -1); });
+    if (del) del.addEventListener('click', () => { deleteSelected(); });
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function moveLayer(el, dir){
+    const i = elements.indexOf(el);
+    if (i < 0) return;
+    const j = i + dir;
+    if (j < 0 || j >= elements.length) return;
+    [elements[i], elements[j]] = [elements[j], elements[i]];
+    render();
+  }
+
+  function deleteSelected(){
+    if (!selectedId) return;
+    elements = elements.filter(e => e.id !== selectedId);
+    selectedId = null;
+    render();
+  }
+
+  // ---------- ציור חופשי ----------
+  function getCanvasPoint(e){
+    const rect = drawCanvas.getBoundingClientRect();
+    const scaleX = drawCanvas.width / rect.width;
+    const scaleY = drawCanvas.height / rect.height;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY
+    };
+  }
+
+  function startDraw(e){
+    if (e.target.closest('.el')) return; // לא לצייר מעל אלמנטים
+    drawing = true;
+    lastPt = getCanvasPoint(e);
+    drawCtx.lineCap = 'round';
+    drawCtx.lineJoin = 'round';
+    drawCtx.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
+    drawCtx.strokeStyle = drawColor;
+    drawCtx.lineWidth = drawSize;
+    drawCtx.beginPath();
+    drawCtx.moveTo(lastPt.x, lastPt.y);
+    drawCtx.lineTo(lastPt.x + 0.1, lastPt.y + 0.1);
+    drawCtx.stroke();
+    drawCanvas.setPointerCapture(e.pointerId);
+  }
+
+  function moveDraw(e){
+    if (!drawing) return;
+    const p = getCanvasPoint(e);
+    drawCtx.beginPath();
+    drawCtx.moveTo(lastPt.x, lastPt.y);
+    drawCtx.lineTo(p.x, p.y);
+    drawCtx.stroke();
+    lastPt = p;
+  }
+
+  function endDraw(){
+    drawing = false;
+    drawCtx.globalCompositeOperation = 'source-over';
+  }
+
+  drawCanvas.addEventListener('pointerdown', startDraw);
+  drawCanvas.addEventListener('pointermove', moveDraw);
+  drawCanvas.addEventListener('pointerup', endDraw);
+  drawCanvas.addEventListener('pointercancel', endDraw);
+
+  // לחיצה על שטח ריק בכרטיס מבטלת בחירה
+  card.addEventListener('pointerdown', e => {
+    if (e.target === card || e.target === bgCanvas || e.target === drawCanvas){
+      if (selectedId){ selectedId = null; render(); }
+    }
+  });
+
+  // ---------- ייצוא ----------
+  function exportCard(){
+    const out = document.createElement('canvas');
+    out.width = cardW; out.height = cardH;
+    const ctx = out.getContext('2d');
+
+    // רקע
+    drawBackground(ctx, cardW, cardH);
+
+    // אלמנטים
+    for (const el of elements){
+      ctx.save();
+      ctx.globalAlpha = el.opacity;
+      ctx.translate(el.x + el.w/2, el.y + el.h/2);
+      ctx.rotate(rad(el.rotation));
+      ctx.translate(-el.w/2, -el.h/2);
+
+      if (el.type === 'text'){
+        ctx.fillStyle = el.color;
+        ctx.font = `${el.bold ? '700' : '400'} ${el.fontSize}px ${el.fontFamily}`;
+        ctx.textAlign = el.align;
+        ctx.textBaseline = 'middle';
+        ctx.direction = 'rtl';
+        const lines = String(el.text).split('\n');
+        const lineH = el.fontSize * 1.25;
+        const totalH = lines.length * lineH;
+        let ty = el.h/2 - totalH/2 + lineH/2;
+        let tx = el.align === 'right' ? el.w : (el.align === 'left' ? 0 : el.w/2);
+        for (const line of lines){
+          ctx.fillText(line, tx, ty);
+          ty += lineH;
+        }
+      } else if (el.type === 'shape'){
+        drawShapeOnCanvas(ctx, el.shape, el.color, el.w, el.h);
+      } else if (el.type === 'image'){
+        const img = new Image();
+        img.src = el.src;
+        // ציור סינכרוני אם התמונה נטענה
+        try { ctx.drawImage(img, 0, 0, el.w, el.h); } catch(_){}
+      }
+      ctx.restore();
+    }
+
+    // שכבת הציור
+    ctx.drawImage(drawCanvas, 0, 0);
+
+    // הורדה
+    const dataURL = out.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataURL;
+    a.download = 'כרטיס-ברכה.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('הכרטיס הורד 🎉');
+  }
+
+  function drawShapeOnCanvas(ctx, kind, color, w, h){
+    ctx.fillStyle = color;
+    const cx = w/2, cy = h/2;
+    if (kind === 'rect'){
+      roundRect(ctx, 4, 4, w-8, h-8, Math.min(w,h)*0.08); ctx.fill();
+    } else if (kind === 'circle'){
+      ctx.beginPath(); ctx.ellipse(cx, cy, w/2-4, h/2-4, 0, 0, Math.PI*2); ctx.fill();
+    } else if (kind === 'heart'){
+      const s = Math.min(w,h)/100;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-50,-50);
+      ctx.beginPath();
+      ctx.moveTo(50,88);
+      ctx.bezierCurveTo(20,66,6,48,6,32);
+      ctx.bezierCurveTo(6,18,17,8,30,8);
+      ctx.bezierCurveTo(39,8,46,13,50,21);
+      ctx.bezierCurveTo(54,13,61,8,70,8);
+      ctx.bezierCurveTo(83,8,94,18,94,32);
+      ctx.bezierCurveTo(94,48,80,66,50,88);
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    } else if (kind === 'star'){
+      const s = Math.min(w,h)/100;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-50,-50);
+      const pts = [[50,6],[61,38],[95,38],[67,58],[78,92],[50,71],[22,92],[33,58],[5,38],[39,38]];
+      ctx.beginPath();
+      pts.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]));
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    } else if (kind === 'triangle'){
+      ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(w-6, h-8); ctx.lineTo(6, h-8); ctx.closePath(); ctx.fill();
+    } else if (kind === 'flower'){
+      const s = Math.min(w,h)/100;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-50,-50);
+      const petals = [[50,22,14,20],[50,78,14,20],[22,50,20,14],[78,50,20,14],[30,30,16,16],[70,30,16,16],[30,70,16,16],[70,70,16,16]];
+      for (const [px,py,rx,ry] of petals){
+        ctx.beginPath(); ctx.ellipse(px,py,rx,ry,0,0,Math.PI*2); ctx.fill();
+      }
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.arc(50,50,16,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    } else if (kind === 'balloon'){
+      const s = Math.min(w,h)/100;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-50,-50);
+      ctx.beginPath(); ctx.ellipse(50,38,28,34,0,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(44,72); ctx.lineTo(56,72); ctx.lineTo(50,82); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(50,82); ctx.quadraticCurveTo(44,90,52,96); ctx.stroke();
+      ctx.restore();
+    } else if (kind === 'gift'){
+      const s = Math.min(w,h)/100;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-50,-50);
+      ctx.fillStyle = color;
+      roundRect(ctx, 14, 40, 72, 52, 6); ctx.fill();
+      roundRect(ctx, 8, 28, 84, 18, 5); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(44, 28, 12, 64);
+      ctx.beginPath(); ctx.moveTo(50,28); ctx.bezierCurveTo(36,8,20,14,30,26); ctx.bezierCurveTo(36,32,44,30,50,28); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(50,28); ctx.bezierCurveTo(64,8,80,14,70,26); ctx.bezierCurveTo(64,32,56,30,50,28); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  // ---------- שמירה / טעינה ----------
+  function saveProject(){
+    const data = {
+      cardW, cardH, bg, elements,
+      draw: drawCanvas.toDataURL('image/png')
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      toast('הפרויקט נשמר 💾');
+    } catch(e){
+      toast('שמירה נכשלה (אחסון מלא?)');
+    }
+  }
+
+  function loadProject(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw){ toast('אין פרויקט שמור'); return; }
+      const data = JSON.parse(raw);
+      cardW = data.cardW || 760; cardH = data.cardH || 520;
+      bg = data.bg || { type:'solid', color:'#fff7e6' };
+      elements = data.elements || [];
+      nextId = elements.length + 1;
+      selectedId = null;
+      renderBackground();
+      render();
+      // שחזור ציור
+      if (data.draw){
+        const img = new Image();
+        img.onload = () => { drawCtx.drawImage(img, 0, 0); };
+        img.src = data.draw;
+      }
+      toast('הפרויקט נטען 📂');
+    } catch(e){
+      toast('טעינה נכשלה');
+    }
+  }
+
+  // ---------- כפתורים ----------
+  document.getElementById('addText').addEventListener('click', () => addText('טקסט לדוגמה'));
+  document.getElementById('addRect').addEventListener('click', () => addShape('rect'));
+  document.getElementById('addCircle').addEventListener('click', () => addShape('circle'));
+  document.getElementById('addHeart').addEventListener('click', () => addShape('heart'));
+  document.getElementById('addStar').addEventListener('click', () => addShape('star'));
+  document.getElementById('addTriangle').addEventListener('click', () => addShape('triangle'));
+  document.getElementById('addFlower').addEventListener('click', () => addShape('flower'));
+  document.getElementById('addBalloon').addEventListener('click', () => addShape('balloon'));
+  document.getElementById('addGift').addEventListener('click', () => addShape('gift'));
+
+  document.getElementById('addImage').addEventListener('click', () => {
+    document.getElementById('fileInput').click();
+  });
+  document.getElementById('fileInput').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => addImageFromDataURL(reader.result);
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  });
+
+  document.getElementById('toolBrush').addEventListener('click', () => {
+    tool = 'brush';
+    document.getElementById('toolBrush').classList.add('on');
+    document.getElementById('toolErase').classList.remove('on');
+  });
+  document.getElementById('toolErase').addEventListener('click', () => {
+    tool = 'erase';
+    document.getElementById('toolErase').classList.add('on');
+    document.getElementById('toolBrush').classList.remove('on');
+  });
+  document.getElementById('clearDraw').addEventListener('click', () => {
+    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+  });
+  document.getElementById('drawColor').addEventListener('input', e => { drawColor = e.target.value; });
+  document.getElementById('drawSize').addEventListener('input', e => { drawSize = Number(e.target.value); });
+
+  document.getElementById('bgColor').addEventListener('input', e => {
+    bg = { type:'solid', color: e.target.value };
+    document.getElementById('bgPreset').value = 'solid';
+    renderBackground();
+  });
+  document.getElementById('bgPreset').addEventListener('change', e => {
+    bg = { type: e.target.value, color: bg.color || '#fff7e6' };
+    renderBackground();
+  });
+
+  document.getElementById('cardSize').addEventListener('change', e => {
+    const [w,h] = e.target.value.split('x').map(Number);
+    cardW = w; cardH = h;
+    renderBackground();
+    render();
+  });
+
+  document.getElementById('btnSave').addEventListener('click', saveProject);
+  document.getElementById('btnLoad').addEventListener('click', loadProject);
+  document.getElementById('btnClearAll').addEventListener('click', () => {
+    elements = []; selectedId = null;
+    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+    render();
+    toast('נוקה');
+  });
+  document.getElementById('btnDownload').addEventListener('click', exportCard);
+
+  // קיצורי מקלדת
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Delete' || e.key === 'Backspace'){
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      if (selectedId){ deleteSelected(); e.preventDefault(); }
+    }
+    if (e.key === 'Escape'){ selectedId = null; render(); }
+  });
+
+  // ---------- התחלה ----------
+  renderBackground();
+  render();
+  // הודעת פתיחה
+  setTimeout(() => toast('התחל להוסיף אלמנטים 🎨'), 400);
+})();
+</script>
+</body>
+</html>

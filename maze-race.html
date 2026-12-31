@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מבוך החיפוש — מירוץ אלגוריתמים</title>
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel:#121a2b;
+    --panel2:#18233a;
+    --line:#24314d;
+    --txt:#e8eefc;
+    --muted:#8ea0c0;
+    --bfs:#22d3ee;
+    --dfs:#f472b6;
+    --dijk:#facc15;
+    --start:#34d399;
+    --goal:#fb7185;
+    --wall:#334155;
+    --sand:#7c5c2a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(1200px 800px at 70% -10%, #1a2540 0%, var(--bg) 55%);
+    color:var(--txt);
+    font-family:"Segoe UI", Tahoma, Arial, sans-serif;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+  header{
+    padding:14px 20px 6px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  h1{
+    font-size:22px;
+    margin:0;
+    letter-spacing:.5px;
+    background:linear-gradient(90deg,var(--bfs),var(--dfs),var(--dijk));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .sub{color:var(--muted);font-size:13px}
+  main{
+    flex:1;
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:14px;
+    padding:10px 20px 20px;
+    min-height:0;
+  }
+  @media (max-width:900px){
+    main{grid-template-columns:1fr}
+  }
+  .panel{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .panel h2{
+    font-size:14px;
+    margin:0 0 10px;
+    color:var(--muted);
+    font-weight:600;
+    letter-spacing:.5px;
+  }
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  button{
+    background:#1e2a44;
+    color:var(--txt);
+    border:1px solid #2e3d5e;
+    border-radius:10px;
+    padding:8px 12px;
+    font-size:13px;
+    cursor:pointer;
+    transition:.15s;
+    font-family:inherit;
+  }
+  button:hover{background:#26365a;border-color:#3d5180;transform:translateY(-1px)}
+  button:active{transform:translateY(0)}
+  button.primary{
+    background:linear-gradient(135deg,#0ea5e9,#6366f1);
+    border-color:transparent;
+    font-weight:700;
+  }
+  button.primary:hover{filter:brightness(1.1)}
+  button.on{outline:2px solid var(--bfs);outline-offset:1px}
+  .card{
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px;
+    margin-bottom:10px;
+    background:rgba(255,255,255,.02);
+  }
+  .card .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:6px}
+  .name{font-weight:700;font-size:14px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12px;color:var(--muted)}
+  .stats b{color:var(--txt);font-weight:600}
+  .bar{height:6px;border-radius:4px;background:#1b2740;margin-top:8px;overflow:hidden}
+  .bar > i{display:block;height:100%;width:0;transition:width .1s linear}
+  .legend{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:8px}
+  .sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+  .board-wrap{
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:0;
+    background:linear-gradient(180deg,#0d1424,#0a0f1c);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:10px;
+    overflow:auto;
+  }
+  canvas{
+    display:block;
+    border-radius:10px;
+    cursor:crosshair;
+    image-rendering:pixelated;
+    max-width:100%;
+    height:auto;
+  }
+  .toolbar{
+    display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+    margin-bottom:10px;
+  }
+  .toolbar label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  input[type=range]{accent-color:#38bdf8;width:110px}
+  .hint{font-size:12px;color:var(--muted);line-height:1.6}
+  .badge{
+    display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;
+    background:#1b2740;border:1px solid #2e3d5e;color:var(--muted);
+  }
+  .winner{
+    position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    background:rgba(15,23,42,.9);
+    border:1px solid #38bdf8;
+    padding:8px 16px;border-radius:999px;font-weight:700;
+    box-shadow:0 0 30px rgba(56,189,248,.35);
+    display:none;z-index:5;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>מבוך החיפוש</h1>
+  <span class="sub">שלושה אלגוריתמים מחפשים את היציאה — במקביל, על אותו מבוך</span>
+</header>
+
+<main>
+  <aside class="panel">
+    <h2>שליטה</h2>
+    <div class="row">
+      <button class="primary" id="btnRun">▶ הפעל</button>
+      <button id="btnStep">צעד</button>
+      <button id="btnReset">איפוס</button>
+    </div>
+    <div class="row">
+      <button id="btnNew">🎲 מבוך חדש</button>
+      <button id="btnClear">נקה קירות</button>
+    </div>
+    <div class="toolbar">
+      <label>מהירות <input type="range" id="speed" min="1" max="60" value="18"></label>
+    </div>
+    <div class="toolbar">
+      <label>גודל <input type="range" id="size" min="10" max="40" value="22"></label>
+    </div>
+    <div class="row">
+      <button id="btnSand" class="on">🟫 מצב חול (כבד)</button>
+      <button id="btnWall">🧱 מצב קיר</button>
+    </div>
+    <div class="hint">צייר על המבוך: גרור עם העכבר כדי להוסיף קירות או חול. חול עולה 6 צעדים, קיר חסום.</div>
+
+    <h2 style="margin-top:14px">המתחרים</h2>
+    <div class="card" id="cardBFS">
+      <div class="top"><span class="name"><span class="dot" style="background:var(--bfs)"></span>BFS</span><span class="badge">רוחב</span></div>
+      <div class="stats">
+        <div>ביקורים: <b id="vBFS">0</b></div>
+        <div>צעדים: <b id="sBFS">—</b></div>
+        <div>סטטוס: <b id="stBFS">ממתין</b></div>
+        <div>זמן: <b id="tBFS">0</b></div>
+      </div>
+      <div class="bar"><i id="barBFS" style="background:var(--bfs)"></i></div>
+    </div>
+    <div class="card" id="cardDFS">
+      <div class="top"><span class="name"><span class="dot" style="background:var(--dfs)"></span>DFS</span><span class="badge">עומק</span></div>
+      <div class="stats">
+        <div>ביקורים: <b id="vDFS">0</b></div>
+        <div>צעדים: <b id="sDFS">—</b></div>
+        <div>סטטוס: <b id="stDFS">ממתין</b></div>
+        <div>זמן: <b id="tDFS">0</b></div>
+      </div>
+      <div class="bar"><i id="barDFS" style="background:var(--dfs)"></i></div>
+    </div>
+    <div class="card" id="cardDIJK">
+      <div class="top"><span class="name"><span class="dot" style="background:var(--dijk)"></span>Dijkstra</span><span class="badge">משקל</span></div>
+      <div class="stats">
+        <div>ביקורים: <b id="vDIJK">0</b></div>
+        <div>צעדים: <b id="sDIJK">—</b></div>
+        <div>סטטוס: <b id="stDIJK">ממתין</b></div>
+        <div>זמן: <b id="tDIJK">0</b></div>
+      </div>
+      <div class="bar"><i id="barDIJK" style="background:var(--dijk)"></i></div>
+    </div>
+
+    <h2 style="margin-top:14px">מקרא</h2>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--start)"></i>כניסה</span>
+      <span><i class="sw" style="background:var(--goal)"></i>יציאה</span>
+      <span><i class="sw" style="background:var(--wall)"></i>קיר</span>
+      <span><i class="sw" style="background:var(--sand)"></i>חול (עלות 6)</span>
+      <span><i class="sw" style="background:linear-gradient(90deg,var(--bfs) 33%,var(--dfs) 33% 66%,var(--dijk) 66%)"></i>שטח חקור לפי אלגוריתם</span>
+    </div>
+  </aside>
+
+  <section class="board-wrap">
+    <div class="winner" id="winner"></div>
+    <canvas id="cv"></canvas>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- מודל ----------
+  const CELL = { EMPTY:0, WALL:1, SAND:2 };
+  const ALGOS = ['BFS','DFS','DIJK'];
+  const COLORS = {
+    BFS:  { r:34,  g:211, b:238 },
+    DFS:  { r:244, g:114, b:182 },
+    DIJK: { r:250, g:204, b:21  }
+  };
+
+  let cols = 22, rows = 22;
+  let grid = [];          // סוג תא
+  let start = {x:1,y:1};
+  let goal  = {x:20,y:20};
+  let cellSize = 24;
+
+  // לכל אלגוריתם: מצב ריצה
+  let runners = {};
+  let running = false;
+  let rafId = null;
+  let lastTick = 0;
+  let speed = 18;         // צעדים לשנייה
+  let drawMode = 'sand';  // 'sand' | 'wall'
+  let painting = false;
+  let winnerShown = false;
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+
+  // ---------- עזרי מערך ----------
+  const idx = (x,y) => y * cols + x;
+  const inBounds = (x,y) => x >= 0 && y >= 0 && x < cols && y < rows;
+  const keyOf = (x,y) => x + ',' + y;
+  const parseKey = k => k.split(',').map(Number);
+
+  function makeGrid(c, r){
+    cols = c; rows = r;
+    grid = new Uint8Array(cols * rows);
+    start = {x:1, y:1};
+    goal  = {x:cols-2, y:rows-2};
+  }
+
+  // ---------- יצירת מבוך ----------
+  function generateMaze(){
+    grid.fill(CELL.EMPTY);
+    // קירות אקראיים (מבוך "מרופט" — יותר מעניין מ-perfect maze)
+    const density = 0.28;
+    for (let y = 0; y < rows; y++){
+      for (let x = 0; x < cols; x++){
+        if ((x===start.x && y===start.y) || (x===goal.x && y===goal.y)) continue;
+        if (x===0 || y===0 || x===cols-1 || y===rows-1){
+          grid[idx(x,y)] = CELL.WALL;
+          continue;
+        }
+        if (Math.random() < density) grid[idx(x,y)] = CELL.WALL;
+      }
+    }
+    // כמה "נהרות חול"
+    for (let i = 0; i < 3; i++){
+      let x = 2 + Math.floor(Math.random()*(cols-4));
+      let y = 2 + Math.floor(Math.random()*(rows-4));
+      for (let s = 0; s < 40; s++){
+        if (inBounds(x,y) && !(x===start.x&&y===start.y) && !(x===goal.x&&y===goal.y))
+          grid[idx(x,y)] = CELL.SAND;
+        x += Math.floor(Math.random()*3)-1;
+        y += Math.floor(Math.random()*3)-1;
+        x = Math.max(1, Math.min(cols-2, x));
+        y = Math.max(1, Math.min(rows-2, y));
+      }
+    }
+    // ודא שיש מסלול (פתח קירות עד שיש)
+    ensurePath();
+  }
+
+  function ensurePath(){
+    // ניקוי קירות בנתיב ליניארי אם חסום
+    let x = start.x, y = start.y;
+    while (x !== goal.x || y !== goal.y){
+      if (x < goal.x) x++; else if (x > goal.x) x--;
+      else if (y < goal.y) y++; else if (y > goal.y) y--;
+      if (grid[idx(x,y)] === CELL.WALL) grid[idx(x,y)] = CELL.EMPTY;
+    }
+  }
+
+  // ---------- שכנים ----------
+  const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+  function neighbors(x,y){
+    const out = [];
+    for (const [dx,dy] of DIRS){
+      const nx = x+dx, ny = y+dy;
+      if (!inBounds(nx,ny)) continue;
+      const t = grid[idx(nx,ny)];
+      if (t === CELL.WALL) continue;
+      out.push({x:nx, y:ny, cost: t === CELL.SAND ? 6 : 1});
+    }
+    return out;
+  }
+
+  // ---------- אתחול רצים ----------
+  function resetRunners(){
+    running = false;
+    winnerShown = false;
+    document.getElementById('winner').style.display = 'none';
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+
+    runners = {
+      BFS:  makeRunner('BFS'),
+      DFS:  makeRunner('DFS'),
+      DIJK: makeRunner('DIJK')
+    };
+    updateStats();
+    draw();
+  }
+
+  function makeRunner(name){
+    return {
+      name,
+      visited: new Uint8Array(cols*rows),   // 0=לא, 1=נחקר
+      frontier: [],                          // מחסנית/תור
+      parent: new Int32Array(cols*rows).fill(-1),
+      dist: new Float64Array(cols*rows).fill(Infinity),
+      done: false,
+      found: false,
+      path: [],
+      pathIdx: 0,
+      steps: 0,
+      visits: 0,
+      started: false,
+      visitedOrder: []                       // לסימון ויזואלי
+    };
+  }
+
+  function initRunner(r){
+    const s = idx(start.x, start.y);
+    r.visited[s] = 1;
+    r.dist[s] = 0;
+    r.visits = 1;
+    r.visitedOrder.push(s);
+    if (r.name === 'DFS'){
+      r.frontier.push(s);
+    } else if (r.name === 'BFS'){
+      r.frontier.push(s);
+    } else {
+      r.frontier.push({node:s, d:0});
+    }
+    r.started = true;
+  }
+
+  // ---------- צעד אחד של כל אלגוריתם ----------
+  function stepBFS(r){
+    if (r.done) return;
+    if (!r.started) initRunner(r);
+    if (r.frontier.length === 0){ r.done = true; return; }
+    const cur = r.frontier.shift();
+    r.steps++;
+    if (cur === idx(goal.x, goal.y)){ finishRunner(r, cur); return; }
+    for (const nb of neighbors(cur % cols, Math.floor(cur / cols))){
+      const ni = idx(nb.x, nb.y);
+      if (!r.visited[ni]){
+        r.visited[ni] = 1;
+        r.parent[ni] = cur;
+        r.dist[ni] = r.dist[cur] + 1;
+        r.visits++;
+        r.visitedOrder.push(ni);
+        r.frontier.push(ni);
+      }
+    }
+  }
+
+  function stepDFS(r){
+    if (r.done) return;
+    if (!r.started) initRunner(r);
+    if (r.frontier.length === 0){ r.done = true; return; }
+    const cur = r.frontier.pop();
+    r.steps++;
+    if (cur === idx(goal.x, goal.y)){ finishRunner(r, cur); return; }
+    const cx = cur % cols, cy = Math.floor(cur / cols);
+    // שכנים בסדר אקראי-קבוע כדי שהחיפוש ייראה "מתפתל"
+    const nbs = neighbors(cx, cy);
+    for (let i = nbs.length - 1; i >= 0; i--){
+      const nb = nbs[i];
+      const ni = idx(nb.x, nb.y);
+      if (!r.visited[ni]){
+        r.visited[ni] = 1;
+        r.parent[ni] = cur;
+        r.visits++;
+        r.visitedOrder.push(ni);
+        r.frontier.push(ni);
+      }
+    }
+  }
+
+  function stepDijkstra(r){
+    if (r.done) return;
+    if (!r.started) initRunner(r);
+    if (r.frontier.length === 0){ r.done = true; return; }
+    // חיפוש ליניארי של המינימום (פשטות; גודל קטן)
+    let best = 0;
+    for (let i = 1; i < r.frontier.length; i++){
+      if (r.frontier[i].d < r.frontier[best].d) best = i;
+    }
+    const item = r.frontier.splice(best,1)[0];
+    const cur = item.node;
+    r.steps++;
+    if (cur === idx(goal.x, goal.y)){ finishRunner(r, cur); return; }
+    const cx = cur % cols, cy = Math.floor(cur / cols);
+    for (const nb of neighbors(cx, cy)){
+      const ni = idx(nb.x, nb.y);
+      const nd = item.d + nb.cost;
+      if (nd < r.dist[ni]){
+        r.dist[ni] = nd;
+        r.parent[ni] = cur;
+        if (!r.visited[ni]){
+          r.visited[ni] = 1;
+          r.visits++;
+          r.visitedOrder.push(ni);
+        }
+        r.frontier.push({node:ni, d:nd});
+      }
+    }
+  }
+
+  function finishRunner(r, cur){
+    r.found = true;
+    r.done = true;
+    // שחזור נתיב
+    const path = [];
+    let c = cur;
+    while (c !== -1){
+      path.push(c);
+      c = r.parent[c];
+    }
+    r.path = path.reverse();
+    r.pathIdx = 0;
+    r.pathLen = path.length;
+  }
+
+  // ---------- לופ ----------
+  function tick(ts){
+    if (!running) return;
+    if (!lastTick) lastTick = ts;
+    const dt = ts - lastTick;
+    const interval = 1000 / speed;
+    if (dt >= interval){
+      lastTick = ts;
+      const steps = Math.max(1, Math.floor(dt / interval));
+      for (let s = 0; s < steps; s++){
+        stepBFS(runners.BFS);
+        stepDFS(runners.DFS);
+        stepDijkstra(runners.DIJK);
+      }
+      updateStats();
+      draw();
+      checkWinner();
+      if (runners.BFS.done && runners.DFS.done && runners.DIJK.done){
+        running = false;
+        document.getElementById('btnRun').textContent = '▶ הפעל';
+        return;
+      }
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function checkWinner(){
+    if (winnerShown) return;
+    const finished = ALGOS.filter(a => runners[a].found);
+    if (finished.length === 0) return;
+    winnerShown = true;
+    const el = document.getElementById('winner');
+    const names = finished.join(' / ');
+    el.textContent = finished.length === 1
+      ? '🏁 ' + names + ' מצא את היציאה!'
+      : '🏁 ' + names + ' מצאו את היציאה!';
+    el.style.display = 'block';
+  }
+
+  // ---------- ציור ----------
+  function draw(){
+    const W = cols * cellSize, H = rows * cellSize;
+    if (cv.width !== W || cv.height !== H){
+      cv.width = W; cv.height = H;
+    }
+    ctx.clearRect(0,0,W,H);
+    // רקע
+    ctx.fillStyle = '#0d1424';
+    ctx.fillRect(0,0,W,H);
+
+    // תאים
+    for (let y = 0; y < rows; y++){
+      for (let x = 0; x < cols; x++){
+        const t = grid[idx(x,y)];
+        const px = x*cellSize, py = y*cellSize;
+        if (t === CELL.WALL){
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(px,py,cellSize,cellSize);
+          ctx.fillStyle = 'rgba(255,255,255,.06)';
+          ctx.fillRect(px,py,cellSize,2);
+        } else if (t === CELL.SAND){
+          ctx.fillStyle = '#7c5c2a';
+          ctx.fillRect(px,py,cellSize,cellSize);
+          ctx.fillStyle = 'rgba(255,220,120,.18)';
+          ctx.fillRect(px+3,py+3,cellSize-6,cellSize-6);
+        } else {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(px,py,cellSize,cellSize);
+        }
+      }
+    }
+
+    // שטחים חקורים — שכבת צבע שקופה לכל אלגוריתם
+    for (const name of ALGOS){
+      const r = runners[name];
+      if (!r) continue;
+      const c = COLORS[name];
+      ctx.fillStyle = `rgba(${c.r},${c.g},${c.b},0.28)`;
+      for (const vi of r.visitedOrder){
+        const x = vi % cols, y = Math.floor(vi / cols);
+        if (grid[vi] === CELL.WALL) continue;
+        ctx.fillRect(x*cellSize+1, y*cellSize+1, cellSize-2, cellSize-2);
+      }
+    }
+
+    // נתיבים שנמצאו — קו בהיר
+    for (const name of ALGOS){
+      const r = runners[name];
+      if (!r || !r.found) continue;
+      const c = COLORS[name];
+      ctx.strokeStyle = `rgb(${c.r},${c.g},${c.b})`;
+      ctx.lineWidth = Math.max(2, cellSize*0.22);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < r.path.length; i++){
+        const p = r.path[i];
+        const x = (p % cols)*cellSize + cellSize/2;
+        const y = Math.floor(p / cols)*cellSize + cellSize/2;
+        if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+
+    // ראשים נעים (ה"נוסעים")
+    for (const name of ALGOS){
+      const r = runners[name];
+      if (!r || !r.started) continue;
+      const c = COLORS[name];
+      let pos;
+      if (r.found && r.path.length){
+        // נע לאורך הנתיב
+        const p = r.path[Math.min(r.path.length-1, Math.floor(r.path.length * 0.6))];
+        pos = p;
+      } else if (r.frontier.length){
+        const f = r.frontier[0];
+        pos = (typeof f === 'number') ? f : f.node;
+      } else continue;
+      const x = (pos % cols)*cellSize + cellSize/2;
+      const y = Math.floor(pos / cols)*cellSize + cellSize/2;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(3, cellSize*0.32), 0, Math.PI*2);
+      ctx.fillStyle = `rgb(${c.r},${c.g},${c.b})`;
+      ctx.shadowColor = `rgb(${c.r},${c.g},${c.b})`;
+      ctx.shadowBlur = 14;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // כניסה ויציאה
+    drawMarker(start.x, start.y, '#34d399');
+    drawMarker(goal.x, goal.y, '#fb7185');
+  }
+
+  function drawMarker(x,y,color){
+    const px = x*cellSize, py = y*cellSize;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px+cellSize/2, py+cellSize/2, Math.max(3, cellSize*0.34), 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // ---------- סטטיסטיקות ----------
+  function updateStats(){
+    for (const name of ALGOS){
+      const r = runners[name];
+      if (!r) continue;
+      document.getElementById('v'+name).textContent = r.visits;
+      document.getElementById('s'+name).textContent = r.steps;
+      const st = r.found ? 'מצא!' : (r.done ? 'נכשל' : (running ? 'רץ' : (r.started ? 'השהה' : 'ממתין')));
+      document.getElementById('st'+name).textContent = st;
+      document.getElementById('t'+name).textContent = r.found ? r.path.length : 0;
+      const pct = r.found ? 100 : Math.min(100, (r.visits / Math.max(1, cols*rows)) * 100);
+      document.getElementById('bar'+name).style.width = pct + '%';
+    }
+  }
+
+  // ---------- אינטראקציה ----------
+  function cellFromEvent(e){
+    const rect = cv.getBoundingClientRect();
+    const scaleX = cv.width / rect.width;
+    const scaleY = cv.height / rect.height;
+    const x = Math.floor((e.clientX - rect.left) * scaleX / cellSize);
+    const y = Math.floor((e.clientY - rect.top) * scaleY / cellSize);
+    if (!inBounds(x,y)) return null;
+    return {x,y};
+  }
+
+  function paintAt(c){
+    if (!c) return;
+    if ((c.x===start.x&&c.y===start.y) || (c.x===goal.x&&c.y===goal.y)) return;
+    const i = idx(c.x,c.y);
+    if (drawMode === 'wall'){
+      grid[i] = grid[i] === CELL.WALL ? CELL.EMPTY : CELL.WALL;
+    } else {
+      grid[i] = grid[i] === CELL.SAND ? CELL.EMPTY : CELL.SAND;
+    }
+    draw();
+  }
+
+  cv.addEventListener('mousedown', e => {
+    painting = true;
+    const c = cellFromEvent(e);
+    if (c) paintAt(c);
+  });
+  cv.addEventListener('mousemove', e => {
+    if (!painting) return;
+    const c = cellFromEvent(e);
+    if (c) paintAt(c);
+  });
+  window.addEventListener('mouseup', () => { painting = false; });
+
+  // ---------- כפתורים ----------
+  document.getElementById('btnRun').addEventListener('click', () => {
+    running = !running;
+    document.getElementById('btnRun').textContent = running ? '⏸ השהה' : '▶ הפעל';
+    if (running){
+      lastTick = 0;
+      rafId = requestAnimationFrame(tick);
+    } else {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      updateStats();
+    }
+  });
+
+  document.getElementById('btnStep').addEventListener('click', () => {
+    if (running) return;
+    stepBFS(runners.BFS);
+    stepDFS(runners.DFS);
+    stepDijkstra(runners.DIJK);
+    updateStats();
+    draw();
+    checkWinner();
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    resetRunners();
+    document.getElementById('btnRun').textContent = '▶ הפעל';
+  });
+
+  document.getElementById('btnNew').addEventListener('click', () => {
+    generateMaze();
+    resetRunners();
+    document.getElementById('btnRun').textContent = '▶ הפעל';
+  });
+
+  document.getElementById('btnClear').addEventListener('click', () => {
+    grid.fill(CELL.EMPTY);
+    resetRunners();
+  });
+
+  document.getElementById('btnSand').addEventListener('click', () => {
+    drawMode = 'sand';
+    document.getElementById('btnSand').classList.add('on');
+    document.getElementById('btnWall').classList.remove('on');
+  });
+  document.getElementById('btnWall').addEventListener('click', () => {
+    drawMode = 'wall';
+    document.getElementById('btnWall').classList.add('on');
+    document.getElementById('btnSand').classList.remove('on');
+  });
+
+  document.getElementById('speed').addEventListener('input', e => {
+    speed = Number(e.target.value);
+  });
+  document.getElementById('size').addEventListener('input', e => {
+    const n = Number(e.target.value);
+    makeGrid(n, n);
+    cellSize = Math.max(10, Math.floor(520 / n));
+    generateMaze();
+    resetRunners();
+    document.getElementById('btnRun').textContent = '▶ הפעל';
+  });
+
+  // ---------- התחלה ----------
+  makeGrid(22, 22);
+  cellSize = 24;
+  generateMaze();
+  resetRunners();
+  draw();
+})();
+</script>
+</body>
+</html>
